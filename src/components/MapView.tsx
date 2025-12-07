@@ -14,7 +14,7 @@ const RIGA_CENTER: LatLngExpression = [56.9496, 24.1052];
 const createCycleIcon = (cycle: Cycle) =>
   new L.DivIcon({
     className: `cycle-marker-icon ${cycle.isAvailableNow ? "" : "cycle-marker-icon--dim"}`,
-    html: `<div class="cycle-marker-badge">€${cycle.pricePerHour.toFixed(1)}</div>`,
+    html: `<div class="cycle-marker-badge">🚴</div>`,
     iconSize: [44, 32],
     iconAnchor: [22, 30],
   });
@@ -124,7 +124,7 @@ export function MapView({ cycles, fullScreen = false }: MapViewProps) {
                 <p className="font-semibold">{cycle.name}</p>
                 <p className="text-xs text-slate-500">{cycle.locationName}</p>
                 <p className="text-sm font-semibold text-green-700">
-                  €{cycle.pricePerHour.toFixed(2)}/hr
+                  {cycle.isAvailableNow ? "Available Now" : "In Use"}
                 </p>
                 {!cycle.isAvailableNow && cycle.nextAvailableTime && (
                   <p className="text-[11px] text-amber-600">
@@ -132,7 +132,7 @@ export function MapView({ cycles, fullScreen = false }: MapViewProps) {
                   </p>
                 )}
                 <p className="text-[11px] text-slate-500">
-                  Tap &quot;Browse&quot; to book this cycle.
+                  Free university bike sharing.
                 </p>
               </div>
             </Popup>

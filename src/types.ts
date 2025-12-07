@@ -3,7 +3,6 @@ export interface Cycle {
   name: string;
   type: "city" | "mtb" | "road";
   gear: boolean;
-  pricePerHour: number;
   locationName: string;
   lat: number;
   lng: number;
@@ -27,6 +26,6 @@ export interface Booking {
   userId: string;
   startTime: string;
   endTime: string;
-  pricePaid: number;
+  pointsEarned: number;
   distanceKm: number;
 }

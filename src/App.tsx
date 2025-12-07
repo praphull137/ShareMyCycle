@@ -2,14 +2,18 @@
 import { Routes, Route, useLocation } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
+import "leaflet/dist/leaflet.css";
 
 // pages
 import { Home } from "./pages/Home";
-import { Browse } from "./pages/Browse";
-import { ListCycle } from "./pages/ListCycle";
 import { Dashboard } from "./pages/Dashboard";
-import { About } from "./pages/About";
 import { Login } from "./pages/Login";
+import { Profile } from "./pages/Profile";
+import { BecomeMember } from "./pages/BecomeMember";
+import { ScanBike } from "./pages/ScanBike";
+import { StartRide } from "./pages/StartRide";
+import { ActiveRide } from "./pages/ActiveRide";
+import { RideSummary } from "./pages/RideSummary";
 
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -47,10 +51,13 @@ function App() {
             <Routes location={location}>
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/browse" element={<Browse />} />
-              <Route path="/list" element={<ListCycle />} />
+              <Route path="/profile" element={<Profile />} />
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/about" element={<About />} />
+              <Route path="/become-member" element={<BecomeMember />} />
+              <Route path="/scan-bike" element={<ScanBike />} />
+              <Route path="/start-ride" element={<StartRide />} />
+              <Route path="/active-ride" element={<ActiveRide />} />
+              <Route path="/ride-summary" element={<RideSummary />} />
             </Routes>
           </motion.div>
         </AnimatePresence>

@@ -58,7 +58,7 @@ export function Login() {
             <span className="font-semibold text-xl text-slate-900">ShareMyCycle</span>
           </Link>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Welcome Back</h1>
-          <p className="text-slate-600">Sign in to your account to continue</p>
+          <p className="text-slate-600">Sign in with your RTU university account</p>
         </motion.div>
 
         {/* Login Form Card */}
@@ -67,20 +67,25 @@ export function Login() {
           className="bg-white rounded-2xl shadow-lg p-8 border border-[#E4D6A8]"
         >
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email Input */}
+            {/* University Email Input */}
             <motion.div variants={itemVariants}>
               <label htmlFor="email" className="block text-sm font-semibold text-slate-900 mb-2">
-                Email Address
+                University Email
               </label>
               <input
                 id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder="student@rtu.lv"
                 required
+                pattern=".*@rtu\.lv$"
+                title="Please use your RTU university email (ends with @rtu.lv)"
                 className="w-full px-4 py-3 rounded-lg border border-[#E4D6A8] bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#DDBA7D] focus:border-transparent transition-all"
               />
+              <p className="mt-1 text-xs text-slate-600">
+                Must be your official RTU email address (@rtu.lv)
+              </p>
             </motion.div>
 
             {/* Password Input */}
@@ -134,24 +139,20 @@ export function Login() {
             </motion.button>
           </form>
 
-          {/* Divider */}
-          <motion.div variants={itemVariants} className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#E4D6A8]" />
+          {/* University Account Notice */}
+          <motion.div variants={itemVariants} className="mt-6 p-4 bg-gradient-to-r from-[#364FAB]/10 to-[#93BC25]/10 rounded-xl border border-[#364FAB]/30">
+            <div className="flex items-start gap-3">
+              <span className="text-2xl">🎓</span>
+              <div>
+                <p className="text-sm font-semibold text-slate-900 mb-1">
+                  University Account Required
+                </p>
+                <p className="text-xs text-slate-700">
+                  Only RTU university accounts are permitted. This ensures a safe, verified 
+                  community of students. No external accounts (Google, GitHub, etc.) are accepted.
+                </p>
+              </div>
             </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-white text-slate-600">Or continue with</span>
-            </div>
-          </motion.div>
-
-          {/* Social Login Buttons */}
-          <motion.div variants={itemVariants} className="grid grid-cols-2 gap-3">
-            <button className="py-2 px-4 border border-[#E4D6A8] rounded-lg text-slate-900 font-medium hover:bg-slate-50 transition-colors">
-              Google
-            </button>
-            <button className="py-2 px-4 border border-[#E4D6A8] rounded-lg text-slate-900 font-medium hover:bg-slate-50 transition-colors">
-              GitHub
-            </button>
           </motion.div>
         </motion.div>
 

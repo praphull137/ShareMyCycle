@@ -22,17 +22,14 @@ export function Navbar() {
           <NavLink to="/" className={navLinkClass}>
             Home
           </NavLink>
-          <NavLink to="/browse" className={navLinkClass}>
-            Browse
-          </NavLink>
-          <NavLink to="/list" className={navLinkClass}>
-            List
+          <NavLink to="/profile" className={navLinkClass}>
+            Profile
           </NavLink>
           <NavLink to="/dashboard" className={navLinkClass}>
             Dashboard
           </NavLink>
-          <NavLink to="/about" className={navLinkClass}>
-            About
+          <NavLink to="/become-member" className={navLinkClass}>
+            Become a Member
           </NavLink>
         </nav>
         <button className="hidden md:inline-flex rounded-full border border-[#DDBA7D] bg-[#DDBA7D]/70 px-3 py-1.5 text-sm text-slate-900 hover:bg-[#DDBA7D]">

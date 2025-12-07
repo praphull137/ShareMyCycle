@@ -1,47 +1,89 @@
-// pages/Browse.tsx
-import { useMemo, useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
 import { mockCycles } from "../data";
 import type { Cycle } from "../types";
 import { CycleCard } from "../components/CycleCard";
 
-const dualBg =
-  "bg-gradient-to-br from-[#8CA9FF]/35 via-[#8CA9FF]/10 to-[#BF1A1A]/22";
+import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+
+type SortOption = "recommended" | "price-asc" | "price-desc" | "rating-desc";
+type CycleTypeFilter = "all" | "city" | "mtb" | "road";
+
+type LatLng = { lat: number; lng: number };
+
+function getDistanceKm(a: LatLng, b: LatLng) {
+  const R = 6371; // km
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const lat1 = (a.lat * Math.PI) / 180;
+  const lat2 = (b.lat * Math.PI) / 180;
+
+  const sinDLat = Math.sin(dLat / 2);
+  const sinDLng = Math.sin(dLng / 2);
+
+  const c =
+    2 *
+    Math.asin(
+      Math.sqrt(
+        sinDLat * sinDLat +
+          Math.cos(lat1) * Math.cos(lat2) * sinDLng * sinDLng
+      )
+    );
+
+  return R * c;
+}
 
 export function Browse() {
   const [query, setQuery] = useState("");
   const [maxPrice, setMaxPrice] = useState(5);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const [userCycles, setUserCycles] = useState<Cycle[]>([]);
 
-  const minPriceValue = 1;
-  const maxPriceValue = 6;
+  const [selectedType, setSelectedType] = useState<CycleTypeFilter>("all");
+  const [minRating, setMinRating] = useState(0);
+  const [onlyGear, setOnlyGear] = useState(false);
 
-  // Load user's listings from localStorage
-  useEffect(() => {
-    const savedListings = localStorage.getItem("myListings");
-    if (savedListings) {
-      try {
-        const parsed = JSON.parse(savedListings);
-        setUserCycles(parsed);
-      } catch (e) {
-        console.error("Error loading listings:", e);
-      }
+  const [sortBy, setSortBy] = useState<SortOption>("recommended");
+
+  // NEW: location + near-me filter
+  const [userLocation, setUserLocation] = useState<LatLng | null>(null);
+  const [nearMeOnly, setNearMeOnly] = useState(false);
+  const [maxDistanceKm, setMaxDistanceKm] = useState(2);
+  const [geoError, setGeoError] = useState<string | null>(null);
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      setGeoError("Geolocation is not supported by your browser.");
+      return;
     }
-  }, []);
 
-  // Combine mock cycles with user's real listings
-  const allCycles = [...mockCycles, ...userCycles];
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoError(null);
+        setUserLocation({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setNearMeOnly(true);
+      },
+      () => {
+        setGeoError("Unable to retrieve your location.");
+      },
+      {
+        enableHighAccuracy: true,
+      }
+    );
+  };
 
-  // 0 → 1 between min and max, then map 120 (green) → 0 (red)
-  const ratio = (maxPrice - minPriceValue) / (maxPriceValue - minPriceValue);
-  const clamped = Math.min(1, Math.max(0, ratio));
-  const sliderColor = `hsl(${120 - 120 * clamped}, 80%, 50%)`;
-
-  const filtered = useMemo(() => {
-    return allCycles.filter((c: Cycle) => {
+  const filteredAndSorted = useMemo(() => {
+    let result = mockCycles.filter((c: Cycle) => {
       if (onlyAvailable && !c.isAvailableNow) return false;
-      if (c.pricePerHour > maxPrice) return false;
+      // Removed price filter - bikes are free
+
+      if (selectedType !== "all" && c.type !== selectedType) return false;
+
+      if (onlyGear && !c.gear) return false;
+
+      if (c.rating < minRating) return false;
+
       if (
         query &&
         !(
@@ -51,109 +93,298 @@ export function Browse() {
       ) {
         return false;
       }
+
+      // NEW: near-me filter
+      if (nearMeOnly && userLocation) {
+        if (typeof c.lat === "number" && typeof c.lng === "number") {
+          const dist = getDistanceKm(
+            userLocation,
+            { lat: c.lat, lng: c.lng }
+          );
+          if (dist > maxDistanceKm) return false;
+        } else {
+          // if no coords on cycle, exclude it when near-me is enabled
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [query, maxPrice, onlyAvailable, allCycles]);
+
+    switch (sortBy) {
+      case "price-asc":
+        result = [...result].sort(
+          (a, b) => a.rating - b.rating
+        );
+        break;
+      case "price-desc":
+        result = [...result].sort(
+          (a, b) => b.rating - a.rating
+        );
+        break;
+      case "rating-desc":
+        result = [...result].sort((a, b) => b.rating - a.rating);
+        break;
+      case "recommended":
+      default:
+        result = [...result].sort((a, b) => {
+          const aScore =
+            (a.isAvailableNow ? 1 : 0) * 2 + a.rating;
+          const bScore =
+            (b.isAvailableNow ? 1 : 0) * 2 + b.rating;
+          return bScore - aScore;
+        });
+        break;
+    }
+
+    return result;
+  }, [
+    query,
+    maxPrice,
+    onlyAvailable,
+    selectedType,
+    minRating,
+    onlyGear,
+    sortBy,
+    nearMeOnly,
+    userLocation,
+    maxDistanceKm,
+  ]);
+
+  // Default map center = Riga
+  const mapCenter: LatLng =
+    userLocation ?? { lat: 56.9496, lng: 24.1052 };
 
   return (
-    <main className="pt-20 max-w-6xl mx-auto px-4 pb-10 grid md:grid-cols-[260px,1fr] gap-6 text-slate-900 bg-[#FCF6D9]">
-      {/* Filters */}
-      <motion.aside
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        whileHover={{ y: -4, scale: 1.01 }}
-        className={`space-y-4 rounded-3xl p-4 border border-[#8CA9FF]/60 shadow-md ${dualBg} h-fit backdrop-blur`}
-      >
-        <h2 className="text-sm font-semibold text-slate-900">Filters</h2>
+    <main className="min-h-screen flex justify-center px-4 py-10">
+      <div className="w-full max-w-6xl grid md:grid-cols-[260px,1fr] gap-6 text-slate-900">
+        {/* FILTER SIDEBAR */}
+        <aside className="space-y-4 bg-white border border-slate-200 rounded-2xl p-4 h-fit">
+          <h2 className="text-sm font-semibold text-slate-800">Filters</h2>
 
-        {/* Search */}
-        <div className="space-y-2 text-sm">
-          <label className="block text-xs text-slate-800 font-medium">
-            Search
-          </label>
-          <input
-            className="w-full rounded-xl border border-[#8CA9FF]/60 px-3 py-2 text-sm bg-white/80 shadow focus:outline-none focus:ring-2 focus:ring-[#BF1A1A]/60"
-            placeholder="Name or location"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-
-        {/* Price range */}
-        <div className="space-y-1 text-sm">
-          <div className="flex justify-between text-xs text-slate-700">
-            <span>Max price per hour</span>
-            <span>€{maxPrice.toFixed(1)}</span>
+          {/* Search */}
+          <div className="space-y-2 text-sm">
+            <label className="block text-xs text-slate-500">Search</label>
+            <input
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400"
+              placeholder="Name or location"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
           </div>
-          <input
-            type="range"
-            min={minPriceValue}
-            max={maxPriceValue}
-            step={0.5}
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(Number(e.target.value))}
-            className="w-full"
-            style={{ accentColor: sliderColor }}
-          />
-        </div>
 
-        {/* Availability */}
-        <label className="flex items-center gap-2 text-xs text-slate-800 font-medium">
-          <input
-            type="checkbox"
-            checked={onlyAvailable}
-            onChange={(e) => setOnlyAvailable(e.target.checked)}
-          />
-          Show only available now
-        </label>
-      </motion.aside>
-
-      {/* Results */}
-      <section className="space-y-4">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.05 }}
-          className="flex items-center justify-between gap-3"
-        >
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900">
-              Browse cycles
-            </h1>
-            <p className="text-xs text-slate-600">
-              {userCycles.length > 0 && (
-                <>Includes {userCycles.length} of your listing{userCycles.length !== 1 && "s"}. </>
-              )}
-              Find a cycle that fits your route, budget and timing.
-            </p>
+          {/* Max price */}
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between text-xs text-slate-500">
+              <span>Max price per hour</span>
+              <span>€{maxPrice.toFixed(1)}</span>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={6}
+              step={0.5}
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(Number(e.target.value))}
+              className="w-full"
+            />
           </div>
-          <p className="text-xs text-slate-600">
-            {filtered.length} result{filtered.length !== 1 && "s"}
-          </p>
-        </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"
-        >
-          {filtered.map((cycle) => (
-            <motion.div
-              key={cycle.id}
-              whileHover={{ y: -4, scale: 1.02 }}
-              transition={{ duration: 0.18 }}
-              className={`rounded-3xl p-[2px] border border-[#8CA9FF]/60 shadow-sm ${dualBg}`}
+          {/* Type filter */}
+          <div className="space-y-2 text-sm">
+            <p className="text-xs text-slate-500">Type</p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["all", "All"],
+                  ["city", "City"],
+                  ["mtb", "MTB"],
+                  ["road", "Road"],
+                ] as [CycleTypeFilter, string][]
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setSelectedType(value)}
+                  className={`rounded-full px-3 py-1 text-xs border ${
+                    selectedType === value
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 border-slate-300 hover:border-slate-500"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Min rating */}
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between text-xs text-slate-500">
+              <span>Minimum rating</span>
+              <span>{minRating.toFixed(1)}★</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={5}
+              step={0.5}
+              value={minRating}
+              onChange={(e) => setMinRating(Number(e.target.value))}
+              className="w-full"
+            />
+          </div>
+
+          {/* Availability + gears */}
+          <div className="space-y-2 text-xs text-slate-600">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(e) => setOnlyAvailable(e.target.checked)}
+              />
+              Show only available now
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={onlyGear}
+                onChange={(e) => setOnlyGear(e.target.checked)}
+              />
+              Only cycles with gears
+            </label>
+          </div>
+
+          {/* NEAR ME FILTER */}
+          <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>Near me</span>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={nearMeOnly}
+                  onChange={(e) => setNearMeOnly(e.target.checked)}
+                  disabled={!userLocation}
+                />
+                <span>{userLocation ? "On" : "Off"}</span>
+              </label>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
+              className="w-full rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium hover:border-sky-400 hover:text-sky-600"
             >
-              {/* Inner white card so CycleCard styling still looks good */}
-              <div className="rounded-3xl bg-white/90 h-full">
-                <CycleCard cycle={cycle} />
+              📍 Use my location
+            </button>
+
+            <div className="space-y-1 text-xs text-slate-500">
+              <div className="flex justify-between">
+                <span>Max distance</span>
+                <span>{maxDistanceKm.toFixed(1)} km</span>
               </div>
-            </motion.div>
-          ))}
-        </motion.div>
-      </section>
+              <input
+                type="range"
+                min={0.5}
+                max={10}
+                step={0.5}
+                value={maxDistanceKm}
+                onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
+                className="w-full"
+                disabled={!userLocation}
+              />
+            </div>
+
+            {geoError && (
+              <p className="text-[11px] text-red-600 mt-1">{geoError}</p>
+            )}
+          </div>
+        </aside>
+
+        {/* RESULTS SECTION */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h1 className="text-lg font-semibold text-slate-900">
+                Browse cycles
+              </h1>
+              <p className="text-xs text-slate-500">
+                {filteredAndSorted.length} result
+                {filteredAndSorted.length !== 1 && "s"} found
+                {nearMeOnly && userLocation && " near you"}
+              </p>
+            </div>
+
+            {/* Sort control */}
+            <div className="flex items-center gap-2 text-xs sm:text-sm">
+              <span className="text-slate-500">Sort by</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 bg-white"
+              >
+                <option value="recommended">Recommended</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+                <option value="rating-desc">Rating: High to Low</option>
+              </select>
+            </div>
+          </div>
+
+          {/* MAP */}
+          <div className="h-64 w-full rounded-2xl overflow-hidden border border-slate-200">
+            <MapContainer
+              center={[mapCenter.lat, mapCenter.lng]}
+              zoom={14}
+              style={{ height: "100%", width: "100%" }}
+              scrollWheelZoom={false}
+            >
+              <TileLayer
+                attribution='&copy; OpenStreetMap'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+
+              {userLocation && (
+                <Marker position={[userLocation.lat, userLocation.lng]}>
+                  <Popup>You are here</Popup>
+                </Marker>
+              )}
+
+              {filteredAndSorted.map((cycle) =>
+                typeof cycle.lat === "number" &&
+                typeof cycle.lng === "number" ? (
+                  <Marker
+                    key={cycle.id}
+                    position={[cycle.lat, cycle.lng]}
+                  >
+                    <Popup>
+                      <div className="text-xs">
+                        <div className="font-semibold">{cycle.name}</div>
+                        <div>{cycle.locationName}</div>
+                        <div>{cycle.isAvailableNow ? "Available Now" : "In Use"}</div>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ) : null
+              )}
+            </MapContainer>
+          </div>
+
+          {/* Cards */}
+          {filteredAndSorted.length === 0 ? (
+            <p className="text-xs sm:text-sm text-slate-500">
+              No cycles match your filters. Try widening your search or
+              removing some filters.
+            </p>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredAndSorted.map((cycle) => (
+                <CycleCard key={cycle.id} cycle={cycle} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

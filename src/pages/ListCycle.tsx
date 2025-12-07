@@ -80,7 +80,6 @@ export function ListCycle() {
       name,
       type,
       gear,
-      pricePerHour: price,
       locationName,
       lat: 56.9496 + (Math.random() - 0.5) * 0.02,
       lng: 24.1052 + (Math.random() - 0.5) * 0.02,
@@ -456,9 +455,9 @@ export function ListCycle() {
                       {/* Details Grid */}
                       <div className="grid grid-cols-2 gap-3 mb-3">
                         <div className="bg-gradient-to-br from-[#DDBA7D]/20 to-[#93BC25]/20 rounded-lg p-3">
-                          <p className="text-xs text-slate-600 font-medium">Price</p>
+                          <p className="text-xs text-slate-600 font-medium">Status</p>
                           <p className="text-lg font-bold text-slate-900">
-                            €{cycle.pricePerHour.toFixed(2)}/hr
+                            Free
                           </p>
                         </div>
                         <div className="bg-gradient-to-br from-[#DDBA7D]/20 to-[#93BC25]/20 rounded-lg p-3">
